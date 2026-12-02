@@ -188,6 +188,7 @@ def treinar(cfg, formato, local, persistente=None, max_seq=N.MAX_SEQ_PROVISORIO)
                  else N.lotes_com_rotulo(pos, neg, cfg['batch'], cfg['semente'] + epoca))
         st.train()
         soma = 0.0
+        t_inicio = tempo.agora()             # tempo de treino e de validação de cada época, na GPU
         for lote in lotes:
             with torch.autocast(device_type='cuda', dtype=torch.float16, enabled=dispositivo == 'cuda'):
                 perda = (_perda_mnr if cfg['perda'] == 'mnr' else _perda_cosine)(st, lote, dispositivo, torch)
@@ -197,10 +198,13 @@ def treinar(cfg, formato, local, persistente=None, max_seq=N.MAX_SEQ_PROVISORIO)
             escala.update()
             agenda.step()
             soma += float(perda)
+        t_treino = tempo.agora()
         st.eval()
         with torch.no_grad():
             m = avaliar_validacao(st, formato)
-        m.update({'epoca': epoca, 'perda_media': soma / max(len(lotes), 1), 'gpu': nome_gpu()})
+        t_validacao = tempo.agora()
+        m.update({'epoca': epoca, 'perda_media': soma / max(len(lotes), 1), 'gpu': nome_gpu(),
+                  'ms_treino': (t_treino - t_inicio) * 1000, 'ms_validacao': (t_validacao - t_treino) * 1000})
         historico.append(m)
         print(f"{nome} época {epoca}: perda {m['perda_media']:.4f} MAP {m['MAP']:.4f} MRR {m['MRR']:.4f}", flush=True)
         if melhor is None or N.escolher_melhor([melhor, m])['epoca'] == m['epoca']:

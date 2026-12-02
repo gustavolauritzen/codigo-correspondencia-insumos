@@ -27,6 +27,7 @@ import crossencoder_nucleo as X
 import dados
 import hibrida_nucleo as H
 import retomada as R
+import tempo
 
 ESCOLHA_BM25 = os.path.join(C.DB, 'resultados', 'bm25_escolha.json')
 
@@ -116,8 +117,9 @@ def validar(tipo, local, persistente=None, formato_bi='A', formato_ce='A', max_s
     for n, q in enumerate(alvo, 1):
         if q['id'] in feitas:
             continue
+        t0 = tempo.agora()                   # tempo da escolha do K, consulta a consulta, na GPU
         ids, sc = hib.top_com_scores(q, kmax)
-        reg.acrescentar({'query_id': q['id'], 'ids': ids, 'scores': sc})
+        reg.acrescentar({'query_id': q['id'], 'ids': ids, 'scores': sc, 'ms': (tempo.agora() - t0) * 1000})
         if n % persistir_a_cada == 0 and pp:
             R.copiar_arquivo_verificado(reg.caminho, os.path.join(pp, 'scores.jsonl'))
             print(f'  {nome}: {n}/{len(alvo)} consultas', flush=True)

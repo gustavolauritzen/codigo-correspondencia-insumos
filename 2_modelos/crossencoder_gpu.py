@@ -153,6 +153,7 @@ def treinar(cfg, formato, local, persistente=None, max_len=X.MAX_LEN_PROVISORIO)
     for epoca in range(epoca_feita + 1, cfg['epocas'] + 1):
         modelo.train()
         soma, n = 0.0, 0
+        t_inicio = tempo.agora()             # tempo de treino e de validação de cada época, na GPU
         for lote in X.lotes_ce(pares, cfg['batch'], cfg['semente'] + epoca):
             pid = [X.montar_par(cache.ids(a), cache.ids(b), tok.cls_token_id, tok.sep_token_id, max_len) for a, b, _ in lote]
             ids, tt, mask = _tensores(pid, tok.pad_token_id, torch, dispositivo)
@@ -166,8 +167,11 @@ def treinar(cfg, formato, local, persistente=None, max_len=X.MAX_LEN_PROVISORIO)
             escala.update()
             agenda.step()
             soma, n = soma + float(perda), n + 1
+        t_treino = tempo.agora()
         m = avaliar_validacao(modelo, cache, formato, max_len, dispositivo, torch)
-        m.update({'epoca': epoca, 'perda_media': soma / max(n, 1), 'gpu': nome_gpu()})
+        t_validacao = tempo.agora()
+        m.update({'epoca': epoca, 'perda_media': soma / max(n, 1), 'gpu': nome_gpu(),
+                  'ms_treino': (t_treino - t_inicio) * 1000, 'ms_validacao': (t_validacao - t_treino) * 1000})
         historico.append(m)
         print(f"{nome} época {epoca}: perda {m['perda_media']:.4f} MAP {m['MAP']:.4f} MRR {m['MRR']:.4f}", flush=True)
         if melhor is None or BN.escolher_melhor([melhor, m])['epoca'] == m['epoca']:
